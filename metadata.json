@@ -1,0 +1,6 @@
+{
+  "name": "BMU Kibertəhlükəsizlik İcması",
+  "description": "İDDA və ASAN AI tərəfdaşlığı ilə Bakı Mühəndislik Universiteti Kibertəhlükəsizlik İcmasının interaktiv təqdimat və icma portalı.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

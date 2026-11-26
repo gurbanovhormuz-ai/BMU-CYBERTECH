@@ -1,0 +1,115 @@
+{
+  "entities": {
+    "Registration": {
+      "title": "Student Registration",
+      "description": "Student application record submitted from the BMU Kibertəhlükəsizlik İcması portal.",
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Full name of the student applicant."
+        },
+        "universityMajor": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "University and major of study."
+        },
+        "course": {
+          "type": "string",
+          "enum": ["1", "2", "3", "4", "Magistr"],
+          "description": "Academic year or graduate level."
+        },
+        "whatsappNumber": {
+          "type": "string",
+          "minLength": 9,
+          "maxLength": 25,
+          "pattern": "^\\+994[0-9\\s\\-()]{7,20}$",
+          "description": "Student WhatsApp contact number starting with +994."
+        },
+        "interestArea": {
+          "type": "string",
+          "enum": ["Blue Team / SOC", "Red Team / Pentesting", "GRC", "OSINT", "Ümumi"],
+          "description": "Primary cybersecurity track of interest."
+        },
+        "motivation": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional short motivation note from the student."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "invited"],
+          "description": "Review and WhatsApp invitation status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the registration was submitted."
+        }
+      },
+      "required": [
+        "fullName",
+        "universityMajor",
+        "course",
+        "whatsappNumber",
+        "interestArea",
+        "status",
+        "createdAt"
+      ]
+    },
+    "CommunitySettings": {
+      "title": "Community Settings",
+      "description": "Shared operational settings such as the official WhatsApp group invite link.",
+      "type": "object",
+      "properties": {
+        "whatsappGroupLink": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 300,
+          "pattern": "^https://(chat\\.whatsapp\\.com|wa\\.me)/[A-Za-z0-9_\\-/?=&]+$",
+          "description": "Official WhatsApp group invitation URL managed by community leads."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last settings update."
+        }
+      },
+      "required": ["whatsappGroupLink", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "Admin User",
+      "description": "Authorized community lead record granting administrative access.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 150
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/registrations/{registrationId}": {
+      "schema": { "$ref": "#/entities/Registration" },
+      "description": "Public student registration submissions; readable and updatable exclusively by verified admins."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/CommunitySettings" },
+      "description": "Community configuration documents (settings/community) accessible exclusively by verified admins."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin authorization registry."
+    }
+  }
+}

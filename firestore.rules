@@ -1,0 +1,123 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'gurbanovhormuz@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+        (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    // Validation Blueprints
+    function isValidRegistration(data) {
+      return data.keys().hasAll([
+          'fullName',
+          'universityMajor',
+          'course',
+          'whatsappNumber',
+          'interestArea',
+          'status',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'fullName',
+          'universityMajor',
+          'course',
+          'whatsappNumber',
+          'interestArea',
+          'motivation',
+          'status',
+          'createdAt'
+        ]) &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+        data.universityMajor is string && data.universityMajor.size() >= 2 && data.universityMajor.size() <= 120 &&
+        data.course is string && data.course in ['1', '2', '3', '4', 'Magistr'] &&
+        data.whatsappNumber is string && data.whatsappNumber.size() >= 9 && data.whatsappNumber.size() <= 25 &&
+        data.whatsappNumber.matches('^\\+994[0-9\\s\\-()]{7,20}$') &&
+        data.interestArea is string &&
+        data.interestArea in ['Blue Team / SOC', 'Red Team / Pentesting', 'GRC', 'OSINT', 'Ümumi'] &&
+        (!('motivation' in data) || (data.motivation is string && data.motivation.size() <= 500)) &&
+        data.status is string && data.status in ['pending', 'invited'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll(['whatsappGroupLink', 'updatedAt']) &&
+        data.keys().hasOnly(['whatsappGroupLink', 'updatedAt']) &&
+        data.whatsappGroupLink is string &&
+        data.whatsappGroupLink.size() >= 10 &&
+        data.whatsappGroupLink.size() <= 300 &&
+        data.whatsappGroupLink.matches('^https://(chat\\.whatsapp\\.com|wa\\.me)/[A-Za-z0-9_\\-/?=&]+$') &&
+        data.updatedAt is timestamp;
+    }
+
+    // Student Registrations Collection
+    match /registrations/{registrationId} {
+      allow get: if isValidId(registrationId) && isAdmin();
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(registrationId) &&
+        isValidRegistration(incoming()) &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(registrationId) &&
+        isAdmin() &&
+        isValidRegistration(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(registrationId) && isAdmin();
+    }
+
+    // Community Operational Settings (WhatsApp Group Invite Link)
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && isAdmin();
+      allow list: if false;
+      allow create: if isValidId(settingId) &&
+        settingId == 'community' &&
+        isAdmin() &&
+        isValidSettings(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) &&
+        settingId == 'community' &&
+        isAdmin() &&
+        isValidSettings(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['whatsappGroupLink', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Admin Registry Collection
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && isVerifiedUser() && (request.auth.uid == userId || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+  }
+}
